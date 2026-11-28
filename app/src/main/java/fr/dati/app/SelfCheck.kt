@@ -40,7 +40,7 @@ object SelfCheck {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
             error(R.string.check_notification_permission)
         }
-        if (settings.callFirstContact && !granted(Manifest.permission.CALL_PHONE)) warning(R.string.check_call_permission)
+        if (settings.callTarget() != null && !granted(Manifest.permission.CALL_PHONE)) warning(R.string.check_call_permission)
 
         val sensors = context.getSystemService(SensorManager::class.java)
         if (sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) == null) error(R.string.check_no_accelerometer)

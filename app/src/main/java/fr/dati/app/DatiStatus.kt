@@ -24,10 +24,6 @@ object DatiStatus {
     @Volatile
     var alarmDetail: String? = null
 
-    /** Horodatage de la dernière alarme pour laquelle un appel a déjà été passé. */
-    @Volatile
-    var lastCalledAlarmAt: Long? = null
-
     internal fun publish(state: DatiState) {
         mutableState.value = state
     }

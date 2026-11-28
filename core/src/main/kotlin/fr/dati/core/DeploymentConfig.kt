@@ -18,6 +18,8 @@ data class DeploymentConfig(
     val fallDetection: Boolean? = null,
     val fallSensitivity: FallSensitivity? = null,
     val callFirstContact: Boolean? = null,
+    /** Numéro appelé lors d'une alarme ; vide (`""`) pour appeler le premier contact SMS. */
+    val callNumber: String? = null,
     val powerButtonSos: Boolean? = null,
     /** Mot de passe administrateur à définir sur le téléphone (jamais conservé en clair). */
     val adminPassword: String? = null,
@@ -36,6 +38,7 @@ data class DeploymentConfig(
         const val KEY_FALL = "fall"
         const val KEY_SENSITIVITY = "sensitivity"
         const val KEY_CALL = "call"
+        const val KEY_CALL_NUMBER = "callnumber"
         const val KEY_POWER_SOS = "powersos"
         const val KEY_ADMIN = "admin"
 
@@ -102,6 +105,9 @@ data class DeploymentConfig(
                     }
                 },
                 callFirstContact = bool(KEY_CALL),
+                callNumber = text(KEY_CALL_NUMBER)?.let {
+                    requireNotNull(PhoneNumbers.normalize(it)) { "Numéro d'appel invalide : $it" }
+                },
                 powerButtonSos = bool(KEY_POWER_SOS),
                 adminPassword = text(KEY_ADMIN)?.also {
                     require(it.length >= AdminPassword.MIN_LENGTH) {

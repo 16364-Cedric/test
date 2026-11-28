@@ -93,6 +93,7 @@ class SettingsActivity : AppCompatActivity() {
             }
         )
         binding.callSwitch.isChecked = settings.callFirstContact
+        binding.callNumberInput.setText(settings.callNumber)
         binding.powerSosSwitch.isChecked = settings.powerButtonSos
     }
 
@@ -104,6 +105,14 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         binding.contactsLayout.error = null
+
+        val callRaw = binding.callNumberInput.text.toString().trim()
+        val callNumber = if (callRaw.isEmpty()) "" else PhoneNumbers.normalize(callRaw)
+        if (callNumber == null) {
+            binding.callNumberLayout.error = getString(R.string.error_invalid_number, callRaw)
+            return
+        }
+        binding.callNumberLayout.error = null
 
         settings.userName = binding.nameInput.text.toString()
         settings.contacts = raw.mapNotNull(PhoneNumbers::normalize)
@@ -120,6 +129,7 @@ class SettingsActivity : AppCompatActivity() {
             else -> FallSensitivity.NORMAL
         }
         settings.callFirstContact = binding.callSwitch.isChecked
+        settings.callNumber = callNumber
         settings.powerButtonSos = binding.powerSosSwitch.isChecked
 
         reloadService()

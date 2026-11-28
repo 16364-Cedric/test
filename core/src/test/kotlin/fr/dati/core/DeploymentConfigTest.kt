@@ -77,4 +77,13 @@ class DeploymentConfigTest {
         assertEquals("s3cret!", DeploymentConfig.fromQuery("admin=s3cret%21").adminPassword)
         assertFailsWith<IllegalArgumentException> { DeploymentConfig.fromQuery("admin=12") }
     }
+
+    @Test
+    fun `reads a call number distinct from the sms contacts`() {
+        val config = DeploymentConfig.fromQuery("contacts=%2B33612345678&call=oui&callnumber=04+50+00+00+00")
+        assertEquals(listOf("+33612345678"), config.contacts)
+        assertEquals(true, config.callFirstContact)
+        assertEquals("0450000000", config.callNumber)
+        assertFailsWith<IllegalArgumentException> { DeploymentConfig.fromQuery("callnumber=abc") }
+    }
 }

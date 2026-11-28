@@ -20,7 +20,8 @@ si elle ne donne plus signe de vie.
 2. Si l'utilisateur n'appuie pas sur **« Je vais bien »** à temps, l'**alarme** part :
    - par **SMS** aux contacts, avec un lien Google Maps vers la position, puis un rappel
      toutes les 5 minutes ;
-   - en option, le premier contact est appelé automatiquement ;
+   - en option, un appel automatique en haut-parleur vers le premier contact ou un numéro
+     dédié (poste de garde, par exemple), y compris pendant un essai ;
    - la sonnerie continue pour alerter les personnes à proximité.
 3. Quand l'utilisateur arrête l'alarme, les contacts en sont informés.
 

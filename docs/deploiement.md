@@ -10,8 +10,8 @@ Téléphone du salarié ──(SMS + position, appel en option)──► Contact
 ```
 
 - Le téléphone surveille seul le salarié ; en cas d'alarme, il envoie un **SMS** avec un lien
-  vers sa position à chaque contact, puis un rappel toutes les 5 minutes ; le premier contact
-  peut être appelé automatiquement.
+  vers sa position à chaque contact, puis un rappel toutes les 5 minutes ; un appel automatique
+  en haut-parleur peut partir vers le premier contact ou vers un numéro dédié.
 - Il n'y a **pas de serveur central** : aucune alerte « perte de contact » si le téléphone
   s'éteint ou casse. La confirmation périodique « Je vais bien », les alertes batterie et
   l'alerte de perte de réseau en tiennent lieu en partie ; la procédure d'intervention doit
@@ -97,7 +97,8 @@ configuration) :
 | `batterycritical` | entier (%, 0 = désactivé) – second palier, alerte urgente | `10` |
 | `fall` | booléen | `true` |
 | `sensitivity` | `LOW` / `NORMAL` / `HIGH` | `NORMAL` |
-| `call` | booléen | `false` |
+| `call` | booléen – appel automatique lors d'une alarme | `false` |
+| `callnumber` | texte – numéro appelé, s'il diffère des contacts SMS (vide : premier contact) | `+33450000000` |
 | `powersos` | booléen | `true` |
 | `admin` | texte (4 caractères min.) – mot de passe administrateur, stocké sur le téléphone sous forme d'empreinte | – |
 

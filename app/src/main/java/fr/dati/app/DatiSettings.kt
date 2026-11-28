@@ -65,6 +65,15 @@ class DatiSettings(context: Context) {
         get() = prefs.getBoolean(KEY_CALL, false)
         set(value) = prefs.edit { putBoolean(KEY_CALL, value) }
 
+    /** Numéro appelé lors d'une alarme, s'il diffère des contacts SMS ; vide sinon. */
+    var callNumber: String
+        get() = prefs.getString(KEY_CALL_NUMBER, "").orEmpty()
+        set(value) = prefs.edit { putString(KEY_CALL_NUMBER, value.trim()) }
+
+    /** Numéro à appeler lors d'une alarme : le numéro d'appel, sinon le premier contact ; `null` si l'appel est désactivé. */
+    fun callTarget(): String? =
+        if (!callFirstContact) null else callNumber.ifBlank { contacts.firstOrNull().orEmpty() }.ifBlank { null }
+
     var fallSensitivity: FallSensitivity
         get() = FallSensitivity.entries.find { it.name == prefs.getString(KEY_SENSITIVITY, null) } ?: FallSensitivity.NORMAL
         set(value) = prefs.edit { putString(KEY_SENSITIVITY, value.name) }
@@ -117,6 +126,7 @@ class DatiSettings(context: Context) {
         config.fallDetection?.let { fallDetection = it }
         config.fallSensitivity?.let { fallSensitivity = it }
         config.callFirstContact?.let { callFirstContact = it }
+        config.callNumber?.let { callNumber = it }
         config.powerButtonSos?.let { powerButtonSos = it }
         config.adminPassword?.let { adminPasswordHash = AdminPassword.hash(it) }
     }
@@ -139,6 +149,7 @@ class DatiSettings(context: Context) {
         private const val KEY_BATTERY_CRITICAL = "battery_critical"
         private const val KEY_FALL = "fall_detection"
         private const val KEY_CALL = "call_first_contact"
+        private const val KEY_CALL_NUMBER = "call_number"
         private const val KEY_ACTIVE = "monitoring_active"
         private const val KEY_SENSITIVITY = "fall_sensitivity"
         private const val KEY_POWER_SOS = "power_button_sos"

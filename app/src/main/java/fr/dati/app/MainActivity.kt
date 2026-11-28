@@ -261,7 +261,7 @@ class MainActivity : AppCompatActivity() {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
             if (settings.contacts.isNotEmpty()) add(Manifest.permission.SEND_SMS)
-            if (settings.callFirstContact) add(Manifest.permission.CALL_PHONE)
+            if (settings.callTarget() != null) add(Manifest.permission.CALL_PHONE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }
         permissionLauncher.launch(permissions.toTypedArray())

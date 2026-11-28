@@ -1,16 +1,11 @@
 package fr.dati.app
 
-import android.Manifest
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -70,7 +65,6 @@ class PreAlarmActivity : AppCompatActivity() {
             is DatiState.PreAlarm -> render(state)
             is DatiState.Alarm -> {
                 render(state)
-                maybeCallFirstContact(state)
             }
         }
     }
@@ -97,17 +91,4 @@ class PreAlarmActivity : AppCompatActivity() {
 
     private fun causeLabel(reason: AlarmReason) =
         DatiStatus.alarmDetail?.let { "${reason.label(this)}\n$it" } ?: reason.label(this)
-
-    /** Passe un appel au premier contact (une seule fois par alarme) si l'option est activée. */
-    private fun maybeCallFirstContact(state: DatiState.Alarm) {
-        val settings = DatiSettings(this)
-        val number = settings.contacts.firstOrNull() ?: return
-        if (state.reason == AlarmReason.TEST) return
-        if (!settings.callFirstContact || DatiStatus.lastCalledAlarmAt == state.triggeredAtMs) return
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) return
-
-        DatiStatus.lastCalledAlarmAt = state.triggeredAtMs
-        DatiService.send(this, DatiService.ACTION_SILENCE)
-        runCatching { startActivity(Intent(Intent.ACTION_CALL, Uri.fromParts("tel", number, null))) }
-    }
 }

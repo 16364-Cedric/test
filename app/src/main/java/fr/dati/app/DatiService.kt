@@ -1,11 +1,13 @@
 package fr.dati.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -13,13 +15,16 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.LocationManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -311,7 +316,31 @@ class DatiService : Service(), SensorEventListener {
                 lastReminderAt = now()
                 if (new.reason == AlarmReason.TEST) settings.lastTestAt = System.currentTimeMillis()
                 alertSender.sendAlert(new.reason, DatiStatus.alarmDetail)
+                placeAlarmCall(new)
             }
+        }
+    }
+
+    /**
+     * Appel automatique lors d'une alarme (essai compris, pour vérifier toute la chaîne), en
+     * haut-parleur pour que le salarié puisse être entendu. Passé par le service avec
+     * TelecomManager : fonctionne écran verrouillé, sans dépendre de l'écran d'alarme.
+     */
+    @SuppressLint("MissingPermission")
+    private fun placeAlarmCall(alarm: DatiState.Alarm) {
+        val number = settings.callTarget() ?: return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
+            log.add("Appel automatique impossible : appels non autorisés")
+            return
+        }
+        signal.stop() // la sonnerie couvrirait la conversation
+        try {
+            val extras = Bundle().apply { putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, true) }
+            getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), extras)
+            log.add("Appel automatique vers $number${if (alarm.reason == AlarmReason.TEST) " (essai)" else ""}")
+        } catch (e: Exception) {
+            Log.e(TAG, "Appel automatique impossible", e)
+            log.add("Appel automatique impossible : ${e.message}")
         }
     }
 

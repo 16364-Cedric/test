@@ -179,6 +179,21 @@
             android:layout_marginTop="8dp"
             android:text="@string/settings_call" />
 
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/callNumberLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/settings_call_number"
+            app:helperText="@string/settings_call_number_help">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/callNumberInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="phone" />
+        </com.google.android.material.textfield.TextInputLayout>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
             android:layout_width="match_parent"
