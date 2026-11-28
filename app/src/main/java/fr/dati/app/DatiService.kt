@@ -24,12 +24,15 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Telephony
 import android.telecom.TelecomManager
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import fr.dati.core.AlarmReason
+import fr.dati.core.AlertAck
 import fr.dati.core.BatteryWatcher
+import fr.dati.core.CallCascade
 import fr.dati.core.DatiState
 import fr.dati.core.DatiStateMachine
 import fr.dati.core.FallDetector
@@ -37,6 +40,7 @@ import fr.dati.core.GeoPoint
 import fr.dati.core.ImmobilityDetector
 import fr.dati.core.NetworkLossTracker
 import fr.dati.core.PressSequenceDetector
+import fr.dati.core.ShiftWatch
 import fr.dati.core.VerticalityDetector
 import fr.dati.core.ZoneDwellTracker
 import kotlin.math.sqrt
@@ -69,6 +73,9 @@ class DatiService : Service(), SensorEventListener {
     private var powerButtonSosEnabled = true
     private var wakeLock: PowerManager.WakeLock? = null
     private var receiversRegistered = false
+    private var smsReceiverRegistered = false
+    private var callCascade: CallCascade? = null
+    private var shiftWatch: ShiftWatch? = null
 
     private var lastReminderAt = 0L
 
@@ -87,7 +94,10 @@ class DatiService : Service(), SensorEventListener {
             zoneTracker.tick(now).forEach(::onZoneEvent)
             refreshZonePresence()
             val state = machine.state
-            if (state is DatiState.Alarm && state.reason != AlarmReason.TEST && now - lastReminderAt >= REMINDER_INTERVAL_MS) {
+            if (state is DatiState.Alarm) stepCallCascade(now)
+            shiftWatch?.tick(System.currentTimeMillis())?.let(::onShiftEvent)
+            val acked = DatiStatus.ackedBy.value != null
+            if (state is DatiState.Alarm && state.reason != AlarmReason.TEST && !acked && now - lastReminderAt >= REMINDER_INTERVAL_MS) {
                 lastReminderAt = now
                 alertSender.sendReminder()
             }
@@ -119,6 +129,16 @@ class DatiService : Service(), SensorEventListener {
         }
     }
 
+    /** Réponses SMS des contacts : « OK » prend l'alerte en charge. */
+    private val smsReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+            messages.groupBy { it.originatingAddress.orEmpty() }.forEach { (from, parts) ->
+                onSmsReceived(from, parts.joinToString("") { it.messageBody.orEmpty() })
+            }
+        }
+    }
+
     private val shutdownReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             log.add("Extinction du téléphone pendant la surveillance")
@@ -145,11 +165,11 @@ class DatiService : Service(), SensorEventListener {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startMonitoring()
+            ACTION_START -> startMonitoring(byUser = true)
             // Service relancé par le système après avoir été tué.
             null -> if (settings.monitoringActive) {
                 log.add("Surveillance relancée par le système")
-                startMonitoring()
+                startMonitoring(byUser = false)
             }
             ACTION_STOP -> stopMonitoring()
             ACTION_OK -> machine.confirmOk(now())
@@ -168,7 +188,7 @@ class DatiService : Service(), SensorEventListener {
         super.onDestroy()
     }
 
-    private fun startMonitoring() {
+    private fun startMonitoring(byUser: Boolean) {
         if (machine.state != DatiState.Idle) return
         ManagedConfig.apply(this, settings)
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0
@@ -197,11 +217,17 @@ class DatiService : Service(), SensorEventListener {
         networkMonitor.start()
         machine.updateConfig(settings.toConfig(), now())
         machine.start(now())
+        if (settings.shiftSms) {
+            if (byUser) alertSender.sendShiftStart(settings.shiftEndAt)
+            shiftWatch = settings.shiftEndAt.takeIf { it > 0 }?.let { ShiftWatch(it, SHIFT_OVERDUE_MS) }
+        }
         handler.post(ticker)
     }
 
     private fun stopMonitoring() {
         settings.monitoringActive = false
+        if (settings.shiftSms && machine.state != DatiState.Idle) alertSender.sendShiftEnd()
+        settings.shiftEndAt = 0L
         releaseResources()
         machine.stop()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -209,6 +235,10 @@ class DatiService : Service(), SensorEventListener {
 
     private fun releaseResources() {
         handler.removeCallbacks(ticker)
+        callCascade?.stop()
+        callCascade = null
+        shiftWatch = null
+        Notifications.cancelInfo(this, Notifications.SHIFT_INFO_ID)
         sensorManager.unregisterListener(this)
         getSystemService(LocationManager::class.java).removeUpdates(locationTracker)
         trackingFast = null
@@ -223,6 +253,10 @@ class DatiService : Service(), SensorEventListener {
             unregisterReceiver(screenReceiver)
             unregisterReceiver(shutdownReceiver)
             receiversRegistered = false
+        }
+        if (smsReceiverRegistered) {
+            unregisterReceiver(smsReceiver)
+            smsReceiverRegistered = false
         }
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -245,6 +279,18 @@ class DatiService : Service(), SensorEventListener {
         )
         ContextCompat.registerReceiver(this, shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN), flags)
         receiversRegistered = true
+        // SMS reçus : diffusés par la téléphonie, d'où l'export limité aux émetteurs autorisés.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED) {
+            ContextCompat.registerReceiver(
+                this,
+                smsReceiver,
+                IntentFilter(Telephony.Sms.Intents.SMS_RECEIVED_ACTION),
+                Manifest.permission.BROADCAST_SMS,
+                null,
+                ContextCompat.RECEIVER_EXPORTED,
+            )
+            smsReceiverRegistered = true
+        }
     }
 
     /** Suivi GPS ; plus fréquent quand des zones à risque sont définies. */
@@ -294,6 +340,7 @@ class DatiService : Service(), SensorEventListener {
                 signal.stop()
                 Notifications.cancelAlarm(this)
                 DatiStatus.alarmDetail = null
+                endAlarmFollowUp()
             }
             is DatiState.Monitoring -> {
                 signal.stop()
@@ -304,6 +351,7 @@ class DatiService : Service(), SensorEventListener {
                 verticalityDetector?.reset()
                 zoneTracker.acknowledgeExceeded(now())
                 DatiStatus.alarmDetail = null
+                endAlarmFollowUp()
                 if (old is DatiState.Alarm) alertSender.sendAllClear(wasTest = old.reason == AlarmReason.TEST)
             }
             is DatiState.PreAlarm -> {
@@ -316,31 +364,80 @@ class DatiService : Service(), SensorEventListener {
                 lastReminderAt = now()
                 if (new.reason == AlarmReason.TEST) settings.lastTestAt = System.currentTimeMillis()
                 alertSender.sendAlert(new.reason, DatiStatus.alarmDetail)
-                placeAlarmCall(new)
+                DatiStatus.publishAck(null)
+                val targets = settings.callTargets()
+                callCascade = if (new.reason == AlarmReason.TEST) CallCascade(targets.take(1), maxCalls = 1)
+                else CallCascade(targets, CALL_RETRY_MS, MAX_CALLS)
+                stepCallCascade(now())
             }
         }
     }
 
+    private fun endAlarmFollowUp() {
+        callCascade?.stop()
+        callCascade = null
+        DatiStatus.publishAck(null)
+    }
+
     /**
-     * Appel automatique lors d'une alarme (essai compris, pour vérifier toute la chaîne), en
-     * haut-parleur pour que le salarié puisse être entendu. Passé par le service avec
-     * TelecomManager : fonctionne écran verrouillé, sans dépendre de l'écran d'alarme.
+     * Appels pendant une alarme : premier numéro tout de suite, puis les suivants tant que
+     * personne n'a répondu « OK » par SMS (un seul appel pendant un essai). En haut-parleur,
+     * pour que le salarié puisse être entendu. Passés par le service avec TelecomManager :
+     * fonctionnent écran verrouillé, sans dépendre de l'écran d'alarme.
      */
+    private fun stepCallCascade(now: Long) {
+        val cascade = callCascade ?: return
+        val mode = getSystemService(AudioManager::class.java).mode
+        val inCall = mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+        val number = cascade.next(now, inCall) ?: return
+        placeCall(number, cascade.callsPlaced)
+    }
+
     @SuppressLint("MissingPermission")
-    private fun placeAlarmCall(alarm: DatiState.Alarm) {
-        val number = settings.callTarget() ?: return
+    private fun placeCall(number: String, rank: Int) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             log.add("Appel automatique impossible : appels non autorisés")
+            callCascade?.stop()
             return
         }
         signal.stop() // la sonnerie couvrirait la conversation
         try {
             val extras = Bundle().apply { putBoolean(TelecomManager.EXTRA_START_CALL_WITH_SPEAKERPHONE, true) }
             getSystemService(TelecomManager::class.java).placeCall(Uri.fromParts("tel", number, null), extras)
-            log.add("Appel automatique vers $number${if (alarm.reason == AlarmReason.TEST) " (essai)" else ""}")
+            log.add("Appel automatique n° $rank vers $number")
         } catch (e: Exception) {
             Log.e(TAG, "Appel automatique impossible", e)
             log.add("Appel automatique impossible : ${e.message}")
+        }
+    }
+
+    /** Réponse SMS d'un contact pendant une alarme : « OK » vaut prise en charge. */
+    private fun onSmsReceived(from: String, body: String) {
+        val state = machine.state as? DatiState.Alarm ?: return
+        if (DatiStatus.ackedBy.value != null) return
+        if (!settings.isKnownNumber(from) || !AlertAck.isAck(body)) return
+        log.add("Alerte prise en charge par $from (réponse SMS)")
+        callCascade?.stop()
+        DatiStatus.publishAck(from)
+        Notifications.showAlarm(this, state, from)
+        alertSender.sendAckNotices(from)
+    }
+
+    /** Fin de poste annoncée : rappel au salarié, puis information des contacts. */
+    private fun onShiftEvent(event: ShiftWatch.Event) {
+        when (event) {
+            ShiftWatch.Event.END_REACHED -> {
+                log.add("Heure de fin de poste atteinte")
+                Notifications.showInfo(
+                    this, Notifications.SHIFT_INFO_ID,
+                    getString(R.string.shift_end_reached_title), getString(R.string.shift_end_reached_text),
+                )
+                signal.warn()
+            }
+            ShiftWatch.Event.OVERDUE -> {
+                log.add("Fin de poste dépassée : contacts prévenus")
+                alertSender.sendShiftOverdue(shiftWatch?.endAtMs ?: return)
+            }
         }
     }
 
@@ -484,6 +581,9 @@ class DatiService : Service(), SensorEventListener {
         private const val REMINDER_INTERVAL_MS = 5 * 60_000L
         private const val NETWORK_GRACE_MS = 60_000L
         private const val NETWORK_SMS_AFTER_MS = 15 * 60_000L
+        private const val CALL_RETRY_MS = 150_000L
+        private const val MAX_CALLS = 6
+        private const val SHIFT_OVERDUE_MS = 15 * 60_000L
 
         /** Horloge monotone utilisée par la machine à états (insensible aux changements d'heure). */
         fun now(): Long = SystemClock.elapsedRealtime()

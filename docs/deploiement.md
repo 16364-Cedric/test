@@ -98,6 +98,7 @@ configuration) :
 | `fall` | booléen | `true` |
 | `sensitivity` | `LOW` / `NORMAL` / `HIGH` | `NORMAL` |
 | `call` | booléen – appel automatique lors d'une alarme | `false` |
+| `shiftsms` | booléen – SMS de début et de fin de poste | `true` |
 | `callnumber` | texte – numéro appelé, s'il diffère des contacts SMS (vide : premier contact) | `+33450000000` |
 | `powersos` | booléen | `true` |
 | `admin` | texte (4 caractères min.) – mot de passe administrateur, stocké sur le téléphone sous forme d'empreinte | – |

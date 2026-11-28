@@ -37,6 +37,7 @@ object SelfCheck {
             warning(R.string.check_zones_need_fine_location)
         }
         if (settings.contacts.isNotEmpty() && !granted(Manifest.permission.SEND_SMS)) error(R.string.check_sms_permission)
+        if (settings.contacts.isNotEmpty() && !granted(Manifest.permission.RECEIVE_SMS)) warning(R.string.check_receive_sms_permission)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
             error(R.string.check_notification_permission)
         }

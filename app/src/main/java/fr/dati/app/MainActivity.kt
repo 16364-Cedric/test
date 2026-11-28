@@ -64,6 +64,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DatiStatus.state.collect { render(it) } }
+                launch { DatiStatus.ackedBy.collect { render(DatiStatus.state.value) } }
             }
         }
         handleConfigLink(intent)
@@ -197,7 +198,8 @@ class MainActivity : AppCompatActivity() {
                 ?: getString(R.string.detail_no_check_in)
             is DatiState.PreAlarm ->
                 getString(R.string.detail_prealarm, causeLabel(state.reason), formatDuration(state.deadlineMs - now))
-            is DatiState.Alarm -> getString(R.string.alarm_sent, state.reason.label(this))
+            is DatiState.Alarm -> DatiStatus.ackedBy.value?.let { getString(R.string.acked_by, it) }
+                ?: getString(R.string.alarm_sent, state.reason.label(this))
         }
 
         val zone = DatiStatus.zonePresence?.takeIf { state != DatiState.Idle }
@@ -257,10 +259,31 @@ class MainActivity : AppCompatActivity() {
             openSettings()
             return
         }
+        if (settings.shiftSms) askShiftEnd() else askPermissions()
+    }
+
+    /** Heure de fin de poste annoncée aux contacts par SMS. */
+    private fun askShiftEnd() {
+        val hours = intArrayOf(1, 2, 4, 8, 10, 12)
+        val labels = hours.map { getString(R.string.shift_hours, it) } + getString(R.string.shift_no_end)
+        AlertDialog.Builder(this)
+            .setTitle(R.string.shift_end_title)
+            .setItems(labels.toTypedArray()) { _, which ->
+                settings.shiftEndAt = if (which < hours.size) System.currentTimeMillis() + hours[which] * 3_600_000L else 0L
+                askPermissions()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun askPermissions() {
         val permissions = buildList {
             add(Manifest.permission.ACCESS_FINE_LOCATION)
             add(Manifest.permission.ACCESS_COARSE_LOCATION)
-            if (settings.contacts.isNotEmpty()) add(Manifest.permission.SEND_SMS)
+            if (settings.contacts.isNotEmpty()) {
+                add(Manifest.permission.SEND_SMS)
+                add(Manifest.permission.RECEIVE_SMS) // réponses « OK » des contacts
+            }
             if (settings.callTarget() != null) add(Manifest.permission.CALL_PHONE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }

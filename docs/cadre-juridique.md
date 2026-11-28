@@ -45,6 +45,8 @@ L'INRS publie des ressources sur le travail isolé et les dispositifs d'alarme (
 | Position GPS | Téléphone, SMS | Suivie pendant la protection | **Uniquement jointe à une alerte** (SMS aux contacts) |
 | Journal des événements | Téléphone uniquement | – | Le salarié |
 | Nom, numéros des contacts | Téléphone, SMS | – | Les contacts d'urgence |
+| Heures de début et de fin de poste (option) | SMS | À chaque poste | Les contacts d'urgence |
+| SMS reçus | Téléphone uniquement | Pendant une alarme | Personne : seule la réponse « OK » d'un contact est prise en compte, rien n'est conservé |
 
 Aucune donnée n'est centralisée : l'application ne s'appuie sur aucun serveur.
 

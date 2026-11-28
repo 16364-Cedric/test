@@ -94,6 +94,7 @@ class SettingsActivity : AppCompatActivity() {
         )
         binding.callSwitch.isChecked = settings.callFirstContact
         binding.callNumberInput.setText(settings.callNumber)
+        binding.shiftSmsSwitch.isChecked = settings.shiftSms
         binding.powerSosSwitch.isChecked = settings.powerButtonSos
     }
 
@@ -130,6 +131,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         settings.callFirstContact = binding.callSwitch.isChecked
         settings.callNumber = callNumber
+        settings.shiftSms = binding.shiftSmsSwitch.isChecked
         settings.powerButtonSos = binding.powerSosSwitch.isChecked
 
         reloadService()

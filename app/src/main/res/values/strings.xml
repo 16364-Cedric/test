@@ -88,14 +88,20 @@
     <string name="action_ok">Je vais bien</string>
 
     <!-- SMS envoyés aux contacts -->
-    <string name="sms_alert">ALERTE DATI : %1$s a peut-être besoin d\'aide ! Cause : %2$s. Heure : %3$s. %4$s</string>
+    <string name="sms_alert">ALERTE DATI : %1$s a peut-être besoin d\'aide ! Cause : %2$s. Heure : %3$s. %4$s Répondez OK pour prendre l\'alerte en charge.</string>
     <string name="sms_position">Position : https://maps.google.com/?q=%1$s (précision %2$d m, relevée il y a %3$d min).</string>
     <string name="sms_position_unknown">Position inconnue.</string>
     <string name="sms_position_update">DATI – %1$s, position mise à jour : %2$s</string>
     <string name="sms_all_clear">DATI : %1$s a arrêté l\'alarme et indique aller bien.</string>
-    <string name="sms_test">[ESSAI DATI – aucune action requise] Alerte de test envoyée par %1$s (%2$s) à %3$s. %4$s Merci de confirmer la bonne réception.</string>
+    <string name="sms_test">[ESSAI DATI – aucune action requise] Alerte de test envoyée par %1$s (%2$s) à %3$s. %4$s Répondez OK pour tester la prise en charge.</string>
     <string name="sms_test_end">[ESSAI DATI] Fin de l\'essai de %1$s.</string>
-    <string name="sms_reminder">ALERTE DATI toujours en cours : %1$s n\'a pas arrêté l\'alarme. %2$s</string>
+    <string name="sms_reminder">ALERTE DATI toujours en cours : %1$s n\'a pas arrêté l\'alarme. %2$s Répondez OK pour prendre l\'alerte en charge.</string>
+    <string name="sms_ack_others">DATI : l\'alerte de %1$s est prise en charge par %2$s.</string>
+    <string name="sms_ack_confirm">DATI : prise en charge enregistrée, %1$s voit votre numéro sur son téléphone. %2$s</string>
+    <string name="sms_shift_start">DATI : %1$s commence un travail isolé, protégé jusqu\'à %2$s. Sans SMS de fin de poste, prenez contact avec cette personne.</string>
+    <string name="sms_shift_start_open">DATI : %1$s commence un travail isolé, protection active (pas d\'heure de fin annoncée).</string>
+    <string name="sms_shift_end">DATI : %1$s a terminé son travail isolé à %2$s, protection arrêtée.</string>
+    <string name="sms_shift_overdue">DATI : fin de poste de %1$s prévue à %2$s, protection toujours active. Prenez contact avec cette personne. %3$s</string>
     <string name="sms_low_battery">DATI : la batterie du téléphone de %1$s est à %2$d %%, la protection risque de s\'arrêter. %3$s</string>
     <string name="sms_critical_battery">DATI – BATTERIE CRITIQUE : le téléphone de %1$s est à %2$d %%, la protection va s\'arrêter. Prenez contact avec cette personne. %3$s</string>
     <string name="sms_network_restored">DATI : %1$s était sans réseau depuis %2$s (%3$d min) ; aucune alerte ne pouvait partir pendant ce temps. Réseau retrouvé. %4$s</string>
@@ -121,7 +127,16 @@
     <string name="settings_fall">Détection de chute</string>
     <string name="settings_call">Appeler automatiquement lors d\'une alarme (haut-parleur)</string>
     <string name="settings_call_number">Numéro à appeler</string>
-    <string name="settings_call_number_help">Laisser vide pour appeler le premier contact SMS. L\'appel est aussi passé pendant un essai.</string>
+    <string name="settings_call_number_help">Appelé en premier ; vide : on commence par le premier contact SMS. Sans réponse « OK » par SMS, les contacts suivants sont appelés toutes les 2 min 30. Pendant un essai, un seul appel.</string>
+    <string name="settings_shift_sms">Prévenir mes contacts du début et de la fin de poste</string>
+    <string name="settings_shift_sms_help">Au démarrage, l\'heure de fin prévue est demandée et envoyée par SMS. Si la protection est toujours active 15 min après, les contacts sont prévenus.</string>
+    <string name="shift_end_title">Fin de poste prévue dans</string>
+    <string name="shift_hours">%1$d h</string>
+    <string name="shift_no_end">Pas d\'heure de fin</string>
+    <string name="shift_end_reached_title">Fin de poste prévue</string>
+    <string name="shift_end_reached_text">Arrêtez la protection si vous avez terminé. Sinon, vos contacts seront prévenus dans 15 min.</string>
+    <string name="check_receive_sms_permission">Réception des SMS non autorisée : la réponse « OK » d\'un contact ne sera pas prise en compte.</string>
+    <string name="acked_by">✅ Pris en charge par %1$s – les secours arrivent.</string>
     <string name="settings_save">Enregistrer</string>
     <string name="settings_saved">Réglages enregistrés</string>
     <string name="error_invalid_number">Numéro invalide : %1$s</string>

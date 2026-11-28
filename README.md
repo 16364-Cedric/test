@@ -20,10 +20,17 @@ si elle ne donne plus signe de vie.
 2. Si l'utilisateur n'appuie pas sur **« Je vais bien »** à temps, l'**alarme** part :
    - par **SMS** aux contacts, avec un lien Google Maps vers la position, puis un rappel
      toutes les 5 minutes ;
-   - en option, un appel automatique en haut-parleur vers le premier contact ou un numéro
-     dédié (poste de garde, par exemple), y compris pendant un essai ;
+   - en option, des **appels automatiques** en haut-parleur : un numéro dédié (poste de garde,
+     par exemple) ou le premier contact, puis les contacts suivants toutes les 2 min 30 tant que
+     personne n'a pris l'alerte en charge (un seul appel pendant un essai) ;
    - la sonnerie continue pour alerter les personnes à proximité.
-3. Quand l'utilisateur arrête l'alarme, les contacts en sont informés.
+3. Un contact **prend l'alerte en charge en répondant « OK »** au SMS : son numéro s'affiche
+   sur le téléphone du salarié, les autres contacts en sont informés, appels et rappels s'arrêtent.
+4. Quand l'utilisateur arrête l'alarme, les contacts en sont informés.
+
+En option, **SMS de début et de fin de poste** : au démarrage, l'heure de fin prévue est envoyée
+aux contacts ; sans SMS de fin, ils savent qu'il faut appeler. Si la protection est toujours
+active 15 min après l'heure prévue, ils sont prévenus.
 
 L'écran **Carte et zones à risque** de l'application montre la position du salarié, sa précision
 et les zones à risque (celle où il se trouve est surlignée en rouge).

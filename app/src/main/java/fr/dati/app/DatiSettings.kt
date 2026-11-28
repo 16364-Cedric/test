@@ -3,6 +3,7 @@ package fr.dati.app
 import android.content.Context
 import androidx.core.content.edit
 import fr.dati.core.AdminPassword
+import fr.dati.core.AlertAck
 import fr.dati.core.DatiConfig
 import fr.dati.core.DeploymentConfig
 import fr.dati.core.FallSensitivity
@@ -70,6 +71,28 @@ class DatiSettings(context: Context) {
         get() = prefs.getString(KEY_CALL_NUMBER, "").orEmpty()
         set(value) = prefs.edit { putString(KEY_CALL_NUMBER, value.trim()) }
 
+    /** Numéros appelés à tour de rôle pendant une alarme : le numéro d'appel, puis les contacts. */
+    fun callTargets(): List<String> {
+        if (!callFirstContact) return emptyList()
+        val all = listOf(callNumber) + contacts
+        return all.filter { it.isNotBlank() }
+            .fold(mutableListOf<String>()) { acc, n -> acc.apply { if (none { AlertAck.sameNumber(it, n) }) add(n) } }
+    }
+
+    /** Vrai si [number] est un des contacts ou le numéro d'appel (réponse « OK » acceptée). */
+    fun isKnownNumber(number: String): Boolean =
+        (contacts + callNumber).any { it.isNotBlank() && AlertAck.sameNumber(it, number) }
+
+    /** SMS aux contacts au début et à la fin de chaque poste. */
+    var shiftSms: Boolean
+        get() = prefs.getBoolean(KEY_SHIFT_SMS, false)
+        set(value) = prefs.edit { putBoolean(KEY_SHIFT_SMS, value) }
+
+    /** Fin de poste annoncée (horloge murale, ms) ; 0 si aucune. */
+    var shiftEndAt: Long
+        get() = prefs.getLong(KEY_SHIFT_END, 0L)
+        set(value) = prefs.edit { putLong(KEY_SHIFT_END, value) }
+
     /** Numéro à appeler lors d'une alarme : le numéro d'appel, sinon le premier contact ; `null` si l'appel est désactivé. */
     fun callTarget(): String? =
         if (!callFirstContact) null else callNumber.ifBlank { contacts.firstOrNull().orEmpty() }.ifBlank { null }
@@ -127,6 +150,7 @@ class DatiSettings(context: Context) {
         config.fallSensitivity?.let { fallSensitivity = it }
         config.callFirstContact?.let { callFirstContact = it }
         config.callNumber?.let { callNumber = it }
+        config.shiftSms?.let { shiftSms = it }
         config.powerButtonSos?.let { powerButtonSos = it }
         config.adminPassword?.let { adminPasswordHash = AdminPassword.hash(it) }
     }
@@ -150,6 +174,8 @@ class DatiSettings(context: Context) {
         private const val KEY_FALL = "fall_detection"
         private const val KEY_CALL = "call_first_contact"
         private const val KEY_CALL_NUMBER = "call_number"
+        private const val KEY_SHIFT_SMS = "shift_sms"
+        private const val KEY_SHIFT_END = "shift_end_at"
         private const val KEY_ACTIVE = "monitoring_active"
         private const val KEY_SENSITIVITY = "fall_sensitivity"
         private const val KEY_POWER_SOS = "power_button_sos"

@@ -10,6 +10,11 @@ object DatiStatus {
     private val mutableState = MutableStateFlow<DatiState>(DatiState.Idle)
     val state: StateFlow<DatiState> = mutableState.asStateFlow()
 
+    private val mutableAckedBy = MutableStateFlow<String?>(null)
+
+    /** Numéro du contact qui a pris l'alarme en cours en charge (réponse « OK » par SMS). */
+    val ackedBy: StateFlow<String?> = mutableAckedBy.asStateFlow()
+
     /** Disponibilité du réseau (mobile ou Internet) pendant la surveillance ; `null` hors surveillance. */
     @Volatile
     var networkAvailable: Boolean? = null
@@ -26,5 +31,9 @@ object DatiStatus {
 
     internal fun publish(state: DatiState) {
         mutableState.value = state
+    }
+
+    internal fun publishAck(by: String?) {
+        mutableAckedBy.value = by
     }
 }

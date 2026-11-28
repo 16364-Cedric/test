@@ -20,6 +20,8 @@ data class DeploymentConfig(
     val callFirstContact: Boolean? = null,
     /** Numéro appelé lors d'une alarme ; vide (`""`) pour appeler le premier contact SMS. */
     val callNumber: String? = null,
+    /** SMS aux contacts au début et à la fin de chaque poste. */
+    val shiftSms: Boolean? = null,
     val powerButtonSos: Boolean? = null,
     /** Mot de passe administrateur à définir sur le téléphone (jamais conservé en clair). */
     val adminPassword: String? = null,
@@ -39,6 +41,7 @@ data class DeploymentConfig(
         const val KEY_SENSITIVITY = "sensitivity"
         const val KEY_CALL = "call"
         const val KEY_CALL_NUMBER = "callnumber"
+        const val KEY_SHIFT_SMS = "shiftsms"
         const val KEY_POWER_SOS = "powersos"
         const val KEY_ADMIN = "admin"
 
@@ -109,6 +112,7 @@ data class DeploymentConfig(
                     requireNotNull(PhoneNumbers.normalize(it)) { "Numéro d'appel invalide : $it" }
                 },
                 powerButtonSos = bool(KEY_POWER_SOS),
+                shiftSms = bool(KEY_SHIFT_SMS),
                 adminPassword = text(KEY_ADMIN)?.also {
                     require(it.length >= AdminPassword.MIN_LENGTH) {
                         "Mot de passe administrateur : au moins ${AdminPassword.MIN_LENGTH} caractères"

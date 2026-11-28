@@ -14,7 +14,8 @@
 
 ## Réception d'une alerte
 
-1. **Prévenir les autres référents** (réponse au SMS ou appel) que vous prenez l'alerte en charge.
+1. **Répondre « OK » au SMS d'alerte** : l'alerte est prise en charge, le salarié voit votre
+   numéro, les autres référents sont informés par SMS et les appels automatiques s'arrêtent.
 2. **Appeler le salarié.**
 3. Selon la situation :
 

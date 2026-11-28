@@ -15,6 +15,7 @@ import android.text.format.DateFormat
 import android.util.Log
 import androidx.core.content.ContextCompat
 import fr.dati.core.AlarmReason
+import fr.dati.core.AlertAck
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -71,6 +72,30 @@ class AlertSender(
         sendSms(context.getString(R.string.sms_shutdown, name(), where(lastKnownLocation())))
     }
 
+    /** Réponse « OK » de [by] : confirmation à ce contact, information des autres. */
+    fun sendAckNotices(by: String) {
+        sendSms(context.getString(R.string.sms_ack_confirm, name(), where(lastKnownLocation())), listOf(by))
+        val others = settings.contacts.filterNot { AlertAck.sameNumber(it, by) }
+        sendSms(context.getString(R.string.sms_ack_others, name(), by), others)
+    }
+
+    fun sendShiftStart(endAtWallMs: Long) {
+        sendSms(
+            if (endAtWallMs > 0) context.getString(R.string.sms_shift_start, name(), timeOf(endAtWallMs))
+            else context.getString(R.string.sms_shift_start_open, name())
+        )
+    }
+
+    fun sendShiftEnd() {
+        sendSms(context.getString(R.string.sms_shift_end, name(), timeOf(System.currentTimeMillis())))
+    }
+
+    fun sendShiftOverdue(endAtWallMs: Long) {
+        sendSms(context.getString(R.string.sms_shift_overdue, name(), timeOf(endAtWallMs), where(lastKnownLocation())))
+    }
+
+    private fun timeOf(wallMs: Long) = DateFormat.getTimeFormat(context).format(Date(wallMs))
+
     fun cancel() {
         pendingListener?.let { locationManager.removeUpdates(it) }
         pendingListener = null
@@ -117,8 +142,7 @@ class AlertSender(
         handler.postDelayed({ cancel() }, FRESH_LOCATION_TIMEOUT_MS)
     }
 
-    private fun sendSms(text: String) {
-        val contacts = settings.contacts
+    private fun sendSms(text: String, contacts: List<String> = settings.contacts) {
         if (contacts.isEmpty()) return
         if (!isGranted(Manifest.permission.SEND_SMS)) {
             log.add("SMS non envoyé : autorisation refusée")

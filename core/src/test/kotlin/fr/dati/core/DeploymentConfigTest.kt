@@ -84,6 +84,7 @@ class DeploymentConfigTest {
         assertEquals(listOf("+33612345678"), config.contacts)
         assertEquals(true, config.callFirstContact)
         assertEquals("0450000000", config.callNumber)
+        assertEquals(true, DeploymentConfig.fromQuery("shiftsms=oui").shiftSms)
         assertFailsWith<IllegalArgumentException> { DeploymentConfig.fromQuery("callnumber=abc") }
     }
 }
