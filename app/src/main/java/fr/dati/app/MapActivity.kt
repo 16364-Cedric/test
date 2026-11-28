@@ -31,7 +31,7 @@ import fr.dati.core.GeoPoint as ZonePoint
 import org.osmdroid.util.GeoPoint as MapPoint
 
 /**
- * Carte de la position du salarié et des zones à risque (serveur et téléphone).
+ * Carte de la position du salarié et des zones à risque créées sur le téléphone.
  * Un appui long sur la carte crée une zone circulaire sur le téléphone.
  */
 class MapActivity : AppCompatActivity() {
@@ -152,7 +152,6 @@ class MapActivity : AppCompatActivity() {
         map.overlays.removeAll(zoneOverlays.values.toSet())
         zoneOverlays.clear()
         zones = settings.allZones()
-        val localIds = ZoneCodec.parse(settings.localZonesJson).map { it.id }.toSet()
         for (zone in zones) {
             val polygon = Polygon(map)
             polygon.setPoints(
@@ -166,7 +165,7 @@ class MapActivity : AppCompatActivity() {
             polygon.outlinePaint.strokeWidth = 5f
             polygon.setTitle(zone.name)
             polygon.setOnClickListener { _, _, _ ->
-                showZone(zone, zone.id in localIds)
+                showZone(zone)
                 true
             }
             zoneOverlays[zone.id] = polygon
@@ -184,7 +183,7 @@ class MapActivity : AppCompatActivity() {
 
         // Zones où se trouve le salarié : décompte du service, sinon calcul local d'après le GPS.
         val inside = zones.filter { zone ->
-            zone.name == presence?.name || (!zone.usesBeacons && point != null && zone.contains(point))
+            zone.name == presence?.name || (point != null && zone.contains(point))
         }
         for ((id, polygon) in zoneOverlays) {
             polygon.outlinePaint.color = if (inside.any { it.id == id }) ZONE_INSIDE else ZONE_OUTLINE
@@ -205,8 +204,7 @@ class MapActivity : AppCompatActivity() {
             inside.isNotEmpty() -> getString(R.string.map_inside, inside.first().name)
             else -> getString(R.string.map_outside)
         }
-        val local = ZoneCodec.parse(settings.localZonesJson).size
-        lines += getString(R.string.map_zone_count, zones.size, zones.size - local, local)
+        lines += getString(R.string.map_zone_count, zones.size)
         binding.statusText.text = lines.joinToString("\n")
     }
 
@@ -238,25 +236,22 @@ class MapActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun showZone(zone: RiskZone, isLocal: Boolean) {
+    private fun showZone(zone: RiskZone) {
         val details = listOf(
             getString(R.string.map_zone_max, zone.maxDwellMs / 60_000),
-            getString(if (zone.usesBeacons) R.string.map_zone_beacons else R.string.map_zone_gps),
-            getString(if (isLocal) R.string.map_zone_local else R.string.map_zone_server),
+            getString(R.string.map_zone_gps),
         ).joinToString("\n")
-        val dialog = AlertDialog.Builder(this)
+        AlertDialog.Builder(this)
             .setTitle(zone.name)
             .setMessage(details)
             .setPositiveButton(android.R.string.ok, null)
-        if (isLocal) {
-            dialog.setNegativeButton(R.string.map_zone_delete) { _, _ ->
+            .setNegativeButton(R.string.map_zone_delete) { _, _ ->
                 AdminGate.require(this) {
                     saveLocalZones(ZoneCodec.parse(settings.localZonesJson).filter { it.id != zone.id })
                     EventLog(this).add("Zone à risque supprimée du téléphone : ${zone.name}")
                 }
             }
-        }
-        dialog.show()
+            .show()
     }
 
     private fun saveLocalZones(local: List<RiskZone>) {

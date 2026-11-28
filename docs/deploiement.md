@@ -127,9 +127,8 @@ conservées sur le téléphone et fonctionnent sans réseau. Le décompte se fai
 
 ### Zones intérieures
 
-Les zones créées sur le téléphone reposent sur le GPS seul. L'application sait détecter des
-**balises Bluetooth**, mais elles ne se déclarent que dans des zones transmises par un serveur
-de supervision, qui n'est plus fourni : en intérieur, préférer la confirmation périodique et
+Les zones reposent sur le GPS seul (plus de détection par balises Bluetooth depuis la
+version 0.7.0) : en intérieur, où le GPS est peu fiable, préférer la confirmation périodique et
 l'immobilité.
 
 ## 4. Fiabilité selon les téléphones

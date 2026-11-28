@@ -2,7 +2,6 @@ package fr.dati.app
 
 import android.annotation.SuppressLint
 import android.app.Service
-import android.bluetooth.BluetoothAdapter
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -35,14 +34,13 @@ import fr.dati.core.NetworkLossTracker
 import fr.dati.core.PressSequenceDetector
 import fr.dati.core.VerticalityDetector
 import fr.dati.core.ZoneDwellTracker
-import org.json.JSONObject
 import kotlin.math.sqrt
 
 /**
  * Service au premier plan qui surveille l'utilisateur en continu, même écran éteint :
  * accéléromètre et gyroscope (chute, immobilité), suivi GPS, échéances de confirmation,
  * verticalité, temps de présence en zone à risque, bouton marche/arrêt (SOS), batterie, réseau,
- * liaison avec le serveur de supervision, alertes.
+ * alertes par SMS.
  */
 class DatiService : Service(), SensorEventListener {
     private lateinit var settings: DatiSettings
@@ -50,10 +48,8 @@ class DatiService : Service(), SensorEventListener {
     private lateinit var signal: AlarmSignal
     private lateinit var log: EventLog
     private lateinit var alertSender: AlertSender
-    private lateinit var server: ServerClient
     private lateinit var sensorManager: SensorManager
     private lateinit var networkMonitor: NetworkMonitor
-    private lateinit var beaconScanner: BeaconScanner
 
     private val handler = Handler(Looper.getMainLooper())
     private var fallDetector = FallDetector()
@@ -69,8 +65,6 @@ class DatiService : Service(), SensorEventListener {
     private var wakeLock: PowerManager.WakeLock? = null
     private var receiversRegistered = false
 
-    private var batteryPercent: Int? = null
-    private var charging: Boolean? = null
     private var lastReminderAt = 0L
 
     // Maintient une position récente pour les SMS d'alerte (lue via getLastKnownLocation) et
@@ -96,13 +90,6 @@ class DatiService : Service(), SensorEventListener {
         }
     }
 
-    private val heartbeat = object : Runnable {
-        override fun run() {
-            server.heartbeat(statePayload(), ::onServerReply)
-            scheduleHeartbeat()
-        }
-    }
-
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
@@ -111,8 +98,6 @@ class DatiService : Service(), SensorEventListener {
             val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
             val percent = level * 100 / scale
             val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-            batteryPercent = percent
-            charging = isCharging
             batteryWatcher.onReading(percent, isCharging)?.let { onLowBattery(percent, critical = it == BatteryWatcher.Level.CRITICAL) }
         }
     }
@@ -129,22 +114,10 @@ class DatiService : Service(), SensorEventListener {
         }
     }
 
-    private val bluetoothReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1)) {
-                BluetoothAdapter.STATE_ON -> updateBeaconScan(force = true)
-                BluetoothAdapter.STATE_OFF -> if (zoneTracker.beaconIds.isNotEmpty()) {
-                    log.add("Bluetooth désactivé : les zones à balises ne sont plus surveillées")
-                }
-            }
-        }
-    }
-
     private val shutdownReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             log.add("Extinction du téléphone pendant la surveillance")
             alertSender.sendShutdown()
-            server.event("shutdown", statePayload()) { }
         }
     }
 
@@ -155,11 +128,7 @@ class DatiService : Service(), SensorEventListener {
         machine = DatiStateMachine(settings.toConfig(), ::onStateChanged)
         signal = AlarmSignal(this)
         alertSender = AlertSender(this, settings, log)
-        server = ServerClient(settings)
         sensorManager = getSystemService(SensorManager::class.java)
-        beaconScanner = BeaconScanner(this) { id, rssi ->
-            if (machine.state != DatiState.Idle) zoneTracker.onBeacon(now(), id, rssi).forEach(::onZoneEvent)
-        }
         networkMonitor = NetworkMonitor(this) { available ->
             DatiStatus.networkAvailable = available
             networkLoss.onStatus(now(), available)?.let(::onNetworkEvent)
@@ -191,7 +160,6 @@ class DatiService : Service(), SensorEventListener {
     override fun onDestroy() {
         releaseResources()
         machine.stop()
-        server.shutdown()
         super.onDestroy()
     }
 
@@ -220,13 +188,11 @@ class DatiService : Service(), SensorEventListener {
         zoneTracker.zones = settings.allZones()
         startLocationTracking()
         registerReceivers()
-        updateBeaconScan()
         networkLoss = NetworkLossTracker(NETWORK_GRACE_MS)
         networkMonitor.start()
         machine.updateConfig(settings.toConfig(), now())
         machine.start(now())
         handler.post(ticker)
-        scheduleHeartbeat()
     }
 
     private fun stopMonitoring() {
@@ -238,11 +204,9 @@ class DatiService : Service(), SensorEventListener {
 
     private fun releaseResources() {
         handler.removeCallbacks(ticker)
-        handler.removeCallbacks(heartbeat)
         sensorManager.unregisterListener(this)
         getSystemService(LocationManager::class.java).removeUpdates(locationTracker)
         trackingFast = null
-        beaconScanner.stop()
         zoneTracker.reset()
         DatiStatus.zonePresence = null
         Notifications.cancelInfo(this, Notifications.ZONE_INFO_ID)
@@ -253,7 +217,6 @@ class DatiService : Service(), SensorEventListener {
             unregisterReceiver(batteryReceiver)
             unregisterReceiver(screenReceiver)
             unregisterReceiver(shutdownReceiver)
-            unregisterReceiver(bluetoothReceiver)
             receiversRegistered = false
         }
         wakeLock?.let { if (it.isHeld) it.release() }
@@ -276,7 +239,6 @@ class DatiService : Service(), SensorEventListener {
             flags,
         )
         ContextCompat.registerReceiver(this, shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN), flags)
-        ContextCompat.registerReceiver(this, bluetoothReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED), flags)
         receiversRegistered = true
     }
 
@@ -306,7 +268,6 @@ class DatiService : Service(), SensorEventListener {
         machine.updateConfig(settings.toConfig(), now())
         zoneTracker.zones = settings.allZones()
         startLocationTracking()
-        updateBeaconScan()
         log.add("Réglages rechargés")
     }
 
@@ -328,7 +289,6 @@ class DatiService : Service(), SensorEventListener {
                 signal.stop()
                 Notifications.cancelAlarm(this)
                 DatiStatus.alarmDetail = null
-                DatiStatus.publishAck(null)
             }
             is DatiState.Monitoring -> {
                 signal.stop()
@@ -339,7 +299,6 @@ class DatiService : Service(), SensorEventListener {
                 verticalityDetector?.reset()
                 zoneTracker.acknowledgeExceeded(now())
                 DatiStatus.alarmDetail = null
-                DatiStatus.publishAck(null)
                 if (old is DatiState.Alarm) alertSender.sendAllClear(wasTest = old.reason == AlarmReason.TEST)
             }
             is DatiState.PreAlarm -> {
@@ -354,17 +313,6 @@ class DatiService : Service(), SensorEventListener {
                 alertSender.sendAlert(new.reason, DatiStatus.alarmDetail)
             }
         }
-
-        val event = when {
-            new == DatiState.Idle -> "stop"
-            new is DatiState.Monitoring && old == DatiState.Idle -> "start"
-            new is DatiState.Monitoring && (old is DatiState.PreAlarm || old is DatiState.Alarm) -> "ok"
-            new is DatiState.PreAlarm -> "prealarm"
-            new is DatiState.Alarm -> "alarm"
-            else -> null
-        }
-        event?.let { server.event(it, statePayload(), ::onServerReply) }
-        if (new != DatiState.Idle) scheduleHeartbeat()
     }
 
     private fun describe(state: DatiState) = when (state) {
@@ -372,48 +320,6 @@ class DatiService : Service(), SensorEventListener {
         is DatiState.Monitoring -> "Surveillance active"
         is DatiState.PreAlarm -> "Pré-alarme : ${state.reason.label(this)}${DatiStatus.alarmDetail?.let { " ($it)" }.orEmpty()}"
         is DatiState.Alarm -> "ALARME : ${state.reason.label(this)}${DatiStatus.alarmDetail?.let { " ($it)" }.orEmpty()}"
-    }
-
-    private fun scheduleHeartbeat() {
-        handler.removeCallbacks(heartbeat)
-        if (!settings.serverConfigured) return
-        val urgent = machine.state is DatiState.PreAlarm || machine.state is DatiState.Alarm
-        handler.postDelayed(heartbeat, if (urgent) URGENT_HEARTBEAT_MS else HEARTBEAT_MS)
-    }
-
-    private fun onServerReply(reply: ServerClient.Reply?) {
-        val reachable = reply != null
-        if (DatiStatus.serverReachable != reachable) {
-            log.add(if (reachable) "Serveur de supervision joignable" else "Serveur de supervision injoignable")
-        }
-        DatiStatus.serverReachable = reachable
-        if (reply?.zonesJson != null && reply.zonesVersion != null) onZonesReceived(reply.zonesVersion, reply.zonesJson)
-        val ackedBy = reply?.ackedBy ?: return
-        val state = machine.state
-        if (state is DatiState.Alarm && DatiStatus.ackedBy.value != ackedBy) {
-            log.add("Alarme prise en charge par $ackedBy")
-            DatiStatus.publishAck(ackedBy)
-            Notifications.showAlarm(this, state, ackedBy)
-        }
-    }
-
-    private fun onZonesReceived(version: Int, json: String) {
-        settings.zonesJson = json
-        settings.zonesVersion = version
-        zoneTracker.zones = settings.allZones()
-        log.add("Zones à risque mises à jour : ${zoneTracker.zones.size}")
-        if (machine.state != DatiState.Idle) {
-            startLocationTracking()
-            updateBeaconScan()
-        }
-    }
-
-    /** Écoute les balises des zones intérieures (seulement s'il y en a). */
-    private fun updateBeaconScan(force: Boolean = false) {
-        val ids = zoneTracker.beaconIds
-        if (!beaconScanner.start(ids, force) && ids.isNotEmpty()) {
-            log.add("Balises Bluetooth non surveillées : Bluetooth désactivé ou non autorisé")
-        }
     }
 
     /** Présence en zone à risque : information à l'entrée, avertissement, puis pré-alarme. */
@@ -458,7 +364,7 @@ class DatiService : Service(), SensorEventListener {
         }
     }
 
-    /** Batterie faible (premier palier) ou critique (second palier) : sonnerie, SMS et serveur. */
+    /** Batterie faible (premier palier) ou critique (second palier) : sonnerie et SMS. */
     private fun onLowBattery(percent: Int, critical: Boolean) {
         log.add(if (critical) "Batterie critique : $percent %" else "Batterie faible : $percent %")
         Notifications.showInfo(
@@ -469,13 +375,12 @@ class DatiService : Service(), SensorEventListener {
         )
         signal.warn()
         alertSender.sendLowBattery(percent, critical)
-        server.event(if (critical) "battery_critical" else "low_battery", statePayload()) { }
     }
 
     /**
      * Pendant une coupure, aucune alerte ne peut partir : on prévient le salarié pour qu'il
-     * retrouve du réseau. Au retour du réseau, on informe le serveur (et les contacts si la
-     * coupure a été longue) et on renvoie l'alarme en cours, qui n'a peut-être pas pu partir.
+     * retrouve du réseau. Au retour du réseau, on informe les contacts si la coupure a été
+     * longue, et on renvoie l'alarme en cours, qui n'a peut-être pas pu partir.
      */
     private fun onNetworkEvent(event: NetworkLossTracker.Event) {
         when (event) {
@@ -493,7 +398,6 @@ class DatiService : Service(), SensorEventListener {
                 val minutes = event.durationMs / 60_000
                 log.add("Réseau retrouvé après $minutes min")
                 Notifications.cancelInfo(this, Notifications.NETWORK_INFO_ID)
-                server.event("network_restored", statePayload().put("durationMs", event.durationMs), ::onServerReply)
                 if (event.durationMs >= NETWORK_SMS_AFTER_MS) {
                     alertSender.sendNetworkRestored(System.currentTimeMillis() - event.durationMs, minutes)
                 }
@@ -503,41 +407,6 @@ class DatiService : Service(), SensorEventListener {
                     alertSender.sendAlert(state.reason)
                     lastReminderAt = now()
                 }
-            }
-        }
-    }
-
-    /** État envoyé au serveur ; la position n'y est affichée qu'en cas d'alerte. */
-    private fun statePayload(): JSONObject {
-        val state = machine.state
-        return JSONObject().apply {
-            put(
-                "state",
-                when (state) {
-                    DatiState.Idle -> "idle"
-                    is DatiState.Monitoring -> "monitoring"
-                    is DatiState.PreAlarm -> "prealarm"
-                    is DatiState.Alarm -> "alarm"
-                },
-            )
-            when (state) {
-                is DatiState.PreAlarm -> put("reason", state.reason.name)
-                is DatiState.Alarm -> put("reason", state.reason.name)
-                else -> put("reason", JSONObject.NULL)
-            }
-            if (state is DatiState.PreAlarm || state is DatiState.Alarm) DatiStatus.alarmDetail?.let { put("detail", it) }
-            put("zonesVersion", settings.zonesVersion)
-            batteryPercent?.let { put("battery", it) }
-            charging?.let { put("charging", it) }
-            alertSender.lastKnownLocation()?.let {
-                put(
-                    "location",
-                    JSONObject()
-                        .put("lat", it.latitude)
-                        .put("lon", it.longitude)
-                        .put("accuracy", it.accuracy.toDouble())
-                        .put("time", it.time),
-                )
             }
         }
     }
@@ -583,8 +452,6 @@ class DatiService : Service(), SensorEventListener {
         private const val LOCATION_INTERVAL_MS = 30_000L
         private const val ZONE_LOCATION_INTERVAL_MS = 10_000L
         private const val LOCATION_MIN_DISTANCE_M = 10f
-        private const val HEARTBEAT_MS = 5 * 60_000L
-        private const val URGENT_HEARTBEAT_MS = 30_000L
         private const val REMINDER_INTERVAL_MS = 5 * 60_000L
         private const val NETWORK_GRACE_MS = 60_000L
         private const val NETWORK_SMS_AFTER_MS = 15 * 60_000L

@@ -7,8 +7,6 @@ import java.net.URLDecoder
  * gestion de flotte (MDM). Chaque champ absent laisse le réglage existant inchangé.
  */
 data class DeploymentConfig(
-    val serverUrl: String? = null,
-    val token: String? = null,
     val userName: String? = null,
     val contacts: List<String>? = null,
     val checkInMinutes: Int? = null,
@@ -27,8 +25,6 @@ data class DeploymentConfig(
     val isEmpty: Boolean get() = this == DeploymentConfig()
 
     companion object {
-        const val KEY_SERVER = "server"
-        const val KEY_TOKEN = "token"
         const val KEY_NAME = "name"
         const val KEY_CONTACTS = "contacts"
         const val KEY_CHECK_IN = "checkin"
@@ -44,8 +40,9 @@ data class DeploymentConfig(
         const val KEY_ADMIN = "admin"
 
         /**
-         * Lit un lien de configuration : `dati://config?…` ou la page d'enrôlement `https://…/c#…`
-         * (les paramètres sont dans le fragment, qui n'est jamais envoyé au serveur).
+         * Lit un lien de configuration : `dati://config?…`, ou un lien web portant les paramètres
+         * dans son fragment (`https://…#…`). Les clés inconnues (dont `server` et `token` des
+         * anciens liens de supervision) sont ignorées.
          */
         fun fromLink(link: String): DeploymentConfig {
             val trimmed = link.trim()
@@ -68,7 +65,7 @@ data class DeploymentConfig(
 
         /**
          * @throws IllegalArgumentException si une valeur est invalide : une configuration douteuse
-         * (par exemple un serveur non chiffré) est refusée en bloc plutôt qu'appliquée à moitié.
+         * (par exemple un numéro mal formé) est refusée en bloc plutôt qu'appliquée à moitié.
          */
         fun fromMap(values: Map<String, String>): DeploymentConfig {
             fun text(key: String) = values[key]?.trim()?.takeIf { it.isNotEmpty() }
@@ -87,12 +84,7 @@ data class DeploymentConfig(
                 }
             }
 
-            val server = text(KEY_SERVER)?.trimEnd('/')
-            require(server == null || server.startsWith("https://")) { "Le serveur doit utiliser https://" }
-
             return DeploymentConfig(
-                serverUrl = server,
-                token = text(KEY_TOKEN),
                 userName = text(KEY_NAME),
                 contacts = text(KEY_CONTACTS)?.split(',', ';')?.map { it.trim() }?.filter { it.isNotEmpty() }?.map {
                     requireNotNull(PhoneNumbers.normalize(it)) { "Numéro invalide : $it" }

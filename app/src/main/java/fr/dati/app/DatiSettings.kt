@@ -12,6 +12,13 @@ import fr.dati.core.RiskZone
 class DatiSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("dati", Context.MODE_PRIVATE)
 
+    init {
+        // Réglages de l'ancien serveur de supervision, retiré en 0.7.0.
+        if (prefs.contains(OLD_KEY_SERVER) || prefs.contains(OLD_KEY_ZONES)) {
+            prefs.edit { OLD_KEYS.forEach(::remove) }
+        }
+    }
+
     var userName: String
         get() = prefs.getString(KEY_NAME, "").orEmpty()
         set(value) = prefs.edit { putString(KEY_NAME, value.trim()) }
@@ -67,27 +74,7 @@ class DatiSettings(context: Context) {
         get() = prefs.getBoolean(KEY_POWER_SOS, true)
         set(value) = prefs.edit { putBoolean(KEY_POWER_SOS, value) }
 
-    /** Adresse du serveur de supervision, vide si l'entreprise n'en utilise pas. */
-    var serverUrl: String
-        get() = prefs.getString(KEY_SERVER, "").orEmpty()
-        set(value) = prefs.edit { putString(KEY_SERVER, value.trim().trimEnd('/')) }
-
-    var deviceToken: String
-        get() = prefs.getString(KEY_TOKEN, "").orEmpty()
-        set(value) = prefs.edit { putString(KEY_TOKEN, value.trim()) }
-
-    val serverConfigured: Boolean get() = serverUrl.isNotBlank() && deviceToken.isNotBlank()
-
-    /** Zones à risque reçues du serveur (JSON) et leur version ; -1 tant qu'aucune n'a été reçue. */
-    var zonesJson: String
-        get() = prefs.getString(KEY_ZONES, "[]").orEmpty()
-        set(value) = prefs.edit { putString(KEY_ZONES, value) }
-
-    var zonesVersion: Int
-        get() = prefs.getInt(KEY_ZONES_VERSION, -1)
-        set(value) = prefs.edit { putInt(KEY_ZONES_VERSION, value) }
-
-    /** Zones à risque créées sur le téléphone (même format JSON que celles du serveur). */
+    /** Zones à risque créées sur le téléphone (JSON). */
     var localZonesJson: String
         get() = prefs.getString(KEY_LOCAL_ZONES, "[]").orEmpty()
         set(value) = prefs.edit { putString(KEY_LOCAL_ZONES, value) }
@@ -102,8 +89,8 @@ class DatiSettings(context: Context) {
         get() = prefs.getString(KEY_MDM_FINGERPRINT, "").orEmpty()
         set(value) = prefs.edit { putString(KEY_MDM_FINGERPRINT, value) }
 
-    /** Zones du serveur et zones locales. */
-    fun allZones(): List<RiskZone> = ZoneCodec.parse(zonesJson) + ZoneCodec.parse(localZonesJson)
+    /** Zones à risque créées sur le téléphone. */
+    fun allZones(): List<RiskZone> = ZoneCodec.parse(localZonesJson)
 
     /** Heure (horloge murale) du dernier essai complet de la chaîne d'alerte, 0 si jamais. */
     var lastTestAt: Long
@@ -119,8 +106,6 @@ class DatiSettings(context: Context) {
 
     /** Applique une configuration d'entreprise ; les champs absents ne changent pas. */
     fun apply(config: DeploymentConfig) {
-        config.serverUrl?.let { serverUrl = it }
-        config.token?.let { deviceToken = it }
         config.userName?.let { userName = it }
         config.contacts?.let { contacts = it }
         config.checkInMinutes?.let { checkInMinutes = it }
@@ -157,13 +142,13 @@ class DatiSettings(context: Context) {
         private const val KEY_ACTIVE = "monitoring_active"
         private const val KEY_SENSITIVITY = "fall_sensitivity"
         private const val KEY_POWER_SOS = "power_button_sos"
-        private const val KEY_SERVER = "server_url"
-        private const val KEY_TOKEN = "device_token"
         private const val KEY_LAST_TEST = "last_test_at"
-        private const val KEY_ZONES = "zones_json"
-        private const val KEY_ZONES_VERSION = "zones_version"
         private const val KEY_LOCAL_ZONES = "local_zones_json"
         private const val KEY_ADMIN_HASH = "admin_password_hash"
         private const val KEY_MDM_FINGERPRINT = "mdm_fingerprint"
+
+        private const val OLD_KEY_SERVER = "server_url"
+        private const val OLD_KEY_ZONES = "zones_json"
+        private val OLD_KEYS = listOf(OLD_KEY_SERVER, "device_token", OLD_KEY_ZONES, "zones_version")
     }
 }

@@ -94,8 +94,6 @@ class SettingsActivity : AppCompatActivity() {
         )
         binding.callSwitch.isChecked = settings.callFirstContact
         binding.powerSosSwitch.isChecked = settings.powerButtonSos
-        binding.serverInput.setText(settings.serverUrl)
-        binding.tokenInput.setText(settings.deviceToken)
     }
 
     private fun save() {
@@ -106,13 +104,6 @@ class SettingsActivity : AppCompatActivity() {
             return
         }
         binding.contactsLayout.error = null
-
-        val server = binding.serverInput.text.toString().trim()
-        if (server.isNotEmpty() && !server.startsWith("https://")) {
-            binding.serverLayout.error = getString(R.string.error_server_https)
-            return
-        }
-        binding.serverLayout.error = null
 
         settings.userName = binding.nameInput.text.toString()
         settings.contacts = raw.mapNotNull(PhoneNumbers::normalize)
@@ -130,8 +121,6 @@ class SettingsActivity : AppCompatActivity() {
         }
         settings.callFirstContact = binding.callSwitch.isChecked
         settings.powerButtonSos = binding.powerSosSwitch.isChecked
-        settings.serverUrl = server
-        settings.deviceToken = binding.tokenInput.text.toString()
 
         reloadService()
         Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()

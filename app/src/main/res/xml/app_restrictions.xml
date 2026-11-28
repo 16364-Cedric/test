@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Configuration gérée (MDM / Android Enterprise). Les clés sont celles du lien dati://config. -->
 <restrictions xmlns:android="http://schemas.android.com/apk/res/android">
-    <restriction android:key="server" android:restrictionType="string" android:title="@string/settings_server" />
-    <restriction android:key="token" android:restrictionType="string" android:title="@string/settings_token" />
     <restriction android:key="name" android:restrictionType="string" android:title="@string/settings_name" />
     <restriction android:key="contacts" android:restrictionType="string" android:title="@string/settings_contacts" android:description="@string/mdm_contacts_help" />
     <restriction android:key="checkin" android:restrictionType="integer" android:title="@string/settings_check_in" android:defaultValue="30" />

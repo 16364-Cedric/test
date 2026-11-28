@@ -50,12 +50,6 @@ class PreAlarmActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DatiStatus.state.collect { onState(it) } }
-                launch {
-                    DatiStatus.ackedBy.collect { by ->
-                        binding.ackText.isVisible = by != null
-                        binding.ackText.text = by?.let { getString(R.string.acked_by, it) }
-                    }
-                }
             }
         }
     }

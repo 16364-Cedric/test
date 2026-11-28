@@ -64,7 +64,6 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 launch { DatiStatus.state.collect { render(it) } }
-                launch { DatiStatus.ackedBy.collect { render(DatiStatus.state.value) } }
             }
         }
         handleConfigLink(intent)
@@ -144,7 +143,6 @@ class MainActivity : AppCompatActivity() {
 
         val summary = buildList {
             config.userName?.let { add(getString(R.string.config_summary_name, it)) }
-            config.serverUrl?.let { add(getString(R.string.config_summary_server, Uri.parse(it).host ?: it)) }
             config.contacts?.let { add(getString(R.string.config_summary_contacts, it.joinToString(", "))) }
             config.checkInMinutes?.let { add(getString(R.string.config_summary_check_in, it)) }
             config.immobilitySeconds?.let { add(getString(R.string.config_summary_immobility, it)) }
@@ -199,8 +197,7 @@ class MainActivity : AppCompatActivity() {
                 ?: getString(R.string.detail_no_check_in)
             is DatiState.PreAlarm ->
                 getString(R.string.detail_prealarm, causeLabel(state.reason), formatDuration(state.deadlineMs - now))
-            is DatiState.Alarm -> DatiStatus.ackedBy.value?.let { getString(R.string.acked_by, it) }
-                ?: getString(R.string.alarm_sent, state.reason.label(this))
+            is DatiState.Alarm -> getString(R.string.alarm_sent, state.reason.label(this))
         }
 
         val zone = DatiStatus.zonePresence?.takeIf { state != DatiState.Idle }
@@ -255,7 +252,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestStart() {
-        if (settings.contacts.isEmpty() && !settings.serverConfigured) {
+        if (settings.contacts.isEmpty()) {
             Toast.makeText(this, R.string.error_no_contacts, Toast.LENGTH_LONG).show()
             openSettings()
             return
@@ -266,10 +263,6 @@ class MainActivity : AppCompatActivity() {
             if (settings.contacts.isNotEmpty()) add(Manifest.permission.SEND_SMS)
             if (settings.callFirstContact) add(Manifest.permission.CALL_PHONE)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-            // Balises Bluetooth des zones à risque intérieures, transmises par le serveur.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && settings.serverConfigured) {
-                add(Manifest.permission.BLUETOOTH_SCAN)
-            }
         }
         permissionLauncher.launch(permissions.toTypedArray())
     }

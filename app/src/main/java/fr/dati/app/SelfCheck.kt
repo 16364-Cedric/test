@@ -28,20 +28,13 @@ object SelfCheck {
         fun granted(permission: String) =
             ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
-        if (settings.contacts.isEmpty() && !settings.serverConfigured) error(R.string.check_no_recipient)
+        if (settings.contacts.isEmpty()) error(R.string.check_no_recipient)
         if (!granted(Manifest.permission.ACCESS_FINE_LOCATION) && !granted(Manifest.permission.ACCESS_COARSE_LOCATION)) {
             error(R.string.check_location_permission)
         }
         val zones = settings.allZones()
         if (zones.isNotEmpty() && !granted(Manifest.permission.ACCESS_FINE_LOCATION)) {
             warning(R.string.check_zones_need_fine_location)
-        }
-        if (zones.any { it.usesBeacons }) {
-            if (!BeaconScanner.hasPermission(context)) {
-                error(R.string.check_bluetooth_permission)
-            } else if (!BeaconScanner(context) { _, _ -> }.isBluetoothEnabled) {
-                error(R.string.check_bluetooth_disabled)
-            }
         }
         if (settings.contacts.isNotEmpty() && !granted(Manifest.permission.SEND_SMS)) error(R.string.check_sms_permission)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !granted(Manifest.permission.POST_NOTIFICATIONS)) {
@@ -65,7 +58,6 @@ object SelfCheck {
             warning(R.string.check_location_disabled)
         }
         if (DatiStatus.networkAvailable == false) error(R.string.check_no_network)
-        if (settings.serverConfigured && DatiStatus.serverReachable == false) warning(R.string.check_server_unreachable)
 
         val lastTest = settings.lastTestAt
         if (lastTest == 0L) {

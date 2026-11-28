@@ -6,7 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Journal local des événements (démarrages, alertes, SMS, serveur), consultable dans l'application. */
+/** Journal local des événements (démarrages, alertes, SMS), consultable dans l'application. */
 class EventLog(context: Context) {
     private val file = File(context.applicationContext.filesDir, "journal.txt")
 

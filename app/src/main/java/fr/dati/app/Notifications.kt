@@ -70,7 +70,7 @@ object Notifications {
     }
 
     /** Affiche la pré-alarme ou l'alarme en plein écran, y compris sur l'écran de verrouillage. */
-    fun showAlarm(context: Context, state: DatiState, ackedBy: String? = null) {
+    fun showAlarm(context: Context, state: DatiState) {
         val fullScreen = activityIntent(context, PreAlarmActivity::class.java)
         val builder = NotificationCompat.Builder(context, CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_notification)
@@ -91,10 +91,7 @@ object Notifications {
                 .setWhen(toWallTime(state.deadlineMs))
             is DatiState.Alarm -> builder
                 .setContentTitle(context.getString(R.string.alarm_title))
-                .setContentText(
-                    ackedBy?.let { context.getString(R.string.acked_by, it) }
-                        ?: context.getString(R.string.alarm_sent, state.reason.label(context))
-                )
+                .setContentText(context.getString(R.string.alarm_sent, state.reason.label(context)))
             else -> return
         }
         notify(context, ALARM_ID, builder.build())

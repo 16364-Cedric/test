@@ -15,8 +15,8 @@ import android.telephony.TelephonyManager
 import android.util.Log
 
 /**
- * Surveille les deux voies par lesquelles une alerte peut partir : le réseau mobile (SMS) et
- * Internet (serveur de supervision). Le réseau est considéré disponible si l'une des deux l'est.
+ * Surveille le réseau mobile (SMS) et Internet (fond de carte ; SMS par les appels Wi-Fi chez
+ * certains opérateurs). Le réseau est considéré disponible si l'un des deux l'est.
  * Les changements sont rendus sur le fil principal.
  */
 class NetworkMonitor(context: Context, private val onChange: (available: Boolean) -> Unit) {

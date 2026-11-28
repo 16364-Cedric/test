@@ -1,13 +1,12 @@
 package fr.dati.app
 
-import fr.dati.core.Beacons
 import fr.dati.core.GeoPoint
 import fr.dati.core.RiskZone
 import fr.dati.core.ZoneShape
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Conversion des zones à risque reçues du serveur (format JSON de la console). */
+/** Conversion JSON des zones à risque créées sur le téléphone. */
 object ZoneCodec {
     /** Les zones mal formées sont ignorées plutôt que de faire échouer tout le lot. */
     fun parse(json: String): List<RiskZone> {
@@ -24,22 +23,16 @@ object ZoneCodec {
             }
             else -> throw IllegalArgumentException("Type de zone inconnu")
         }
-        val beacons = o.optJSONArray("beacons")
         return RiskZone(
             id = o.getString("id"),
             name = o.getString("name"),
             shape = shape,
             maxDwellMs = (o.getDouble("maxMinutes") * 60_000).toLong(),
-            beacons = if (beacons == null) emptySet() else {
-                (0 until beacons.length()).mapNotNullTo(mutableSetOf()) { Beacons.normalize(beacons.getString(it)) }
-            },
-            minRssi = o.optInt("minRssi", -75),
         )
     }
 
     private fun point(o: JSONObject) = GeoPoint(o.getDouble("lat"), o.getDouble("lon"))
 
-    /** Format identique à celui du serveur (utilisé pour les zones créées sur le téléphone). */
     fun encode(zones: List<RiskZone>): String = JSONArray().apply {
         for (zone in zones) {
             val o = JSONObject()
@@ -50,7 +43,6 @@ object ZoneCodec {
                 is ZoneShape.Circle -> o.put("type", "circle").put("center", json(shape.center)).put("radius", shape.radiusM)
                 is ZoneShape.Polygon -> o.put("type", "polygon").put("points", JSONArray(shape.points.map(::json)))
             }
-            if (zone.usesBeacons) o.put("beacons", JSONArray(zone.beacons.toList())).put("minRssi", zone.minRssi)
             put(o)
         }
     }.toString()
