@@ -126,8 +126,10 @@
     <string name="settings_battery_critical_help">Second avertissement, plus urgent, sous ce niveau. 0 pour désactiver.</string>
     <string name="settings_fall">Détection de chute</string>
     <string name="settings_call">Appeler automatiquement lors d\'une alarme (haut-parleur)</string>
-    <string name="settings_call_number">Numéro à appeler</string>
-    <string name="settings_call_number_help">Appelé en premier ; vide : on commence par le premier contact SMS. Sans réponse « OK » par SMS, les contacts suivants sont appelés toutes les 2 min 30. Pendant un essai, un seul appel.</string>
+    <string name="settings_call_number_1">Chaîne d\'appels – 1er numéro</string>
+    <string name="settings_call_number_2">Chaîne d\'appels – 2e numéro</string>
+    <string name="settings_call_number_3">Chaîne d\'appels – 3e numéro</string>
+    <string name="settings_call_number_help">Appelés dans l\'ordre, toutes les 2 min 30, tant que personne n\'a répondu « OK » au SMS d\'alerte (2 tours au plus). Champs vides : le premier contact SMS est appelé. Pendant un essai, seul le 1er numéro est appelé.</string>
     <string name="settings_shift_sms">Prévenir mes contacts du début et de la fin de poste</string>
     <string name="settings_shift_sms_help">Au démarrage, l\'heure de fin prévue est demandée et envoyée par SMS. Si la protection est toujours active 15 min après, les contacts sont prévenus.</string>
     <string name="shift_end_title">Fin de poste prévue dans</string>

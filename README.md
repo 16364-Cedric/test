@@ -20,9 +20,9 @@ si elle ne donne plus signe de vie.
 2. Si l'utilisateur n'appuie pas sur **« Je vais bien »** à temps, l'**alarme** part :
    - par **SMS** aux contacts, avec un lien Google Maps vers la position, puis un rappel
      toutes les 5 minutes ;
-   - en option, des **appels automatiques** en haut-parleur : un numéro dédié (poste de garde,
-     par exemple) ou le premier contact, puis les contacts suivants toutes les 2 min 30 tant que
-     personne n'a pris l'alerte en charge (un seul appel pendant un essai) ;
+   - en option, une **chaîne d'appels** en haut-parleur : jusqu'à 3 numéros réglés à part des
+     SMS (poste de garde, par exemple), appelés dans l'ordre toutes les 2 min 30 tant que
+     personne n'a pris l'alerte en charge, 2 tours au plus (un seul appel pendant un essai) ;
    - la sonnerie continue pour alerter les personnes à proximité.
 3. Un contact **prend l'alerte en charge en répondant « OK »** au SMS : son numéro s'affiche
    sur le téléphone du salarié, les autres contacts en sont informés, appels et rappels s'arrêtent.

@@ -18,8 +18,10 @@ data class DeploymentConfig(
     val fallDetection: Boolean? = null,
     val fallSensitivity: FallSensitivity? = null,
     val callFirstContact: Boolean? = null,
-    /** Numéro appelé lors d'une alarme ; vide (`""`) pour appeler le premier contact SMS. */
+    /** Chaîne d'appels lors d'une alarme : 1er, 2e et 3e numéro appelés. */
     val callNumber: String? = null,
+    val callNumber2: String? = null,
+    val callNumber3: String? = null,
     /** SMS aux contacts au début et à la fin de chaque poste. */
     val shiftSms: Boolean? = null,
     val powerButtonSos: Boolean? = null,
@@ -41,6 +43,8 @@ data class DeploymentConfig(
         const val KEY_SENSITIVITY = "sensitivity"
         const val KEY_CALL = "call"
         const val KEY_CALL_NUMBER = "callnumber"
+        const val KEY_CALL_NUMBER_2 = "callnumber2"
+        const val KEY_CALL_NUMBER_3 = "callnumber3"
         const val KEY_SHIFT_SMS = "shiftsms"
         const val KEY_POWER_SOS = "powersos"
         const val KEY_ADMIN = "admin"
@@ -82,6 +86,10 @@ data class DeploymentConfig(
                 n
             }
 
+            fun callNumber(key: String) = text(key)?.let {
+                requireNotNull(PhoneNumbers.normalize(it)) { "Numéro d'appel invalide : $it" }
+            }
+
             fun bool(key: String) = text(key)?.lowercase()?.let {
                 when (it) {
                     "1", "true", "oui", "yes" -> true
@@ -108,9 +116,9 @@ data class DeploymentConfig(
                     }
                 },
                 callFirstContact = bool(KEY_CALL),
-                callNumber = text(KEY_CALL_NUMBER)?.let {
-                    requireNotNull(PhoneNumbers.normalize(it)) { "Numéro d'appel invalide : $it" }
-                },
+                callNumber = callNumber(KEY_CALL_NUMBER),
+                callNumber2 = callNumber(KEY_CALL_NUMBER_2),
+                callNumber3 = callNumber(KEY_CALL_NUMBER_3),
                 powerButtonSos = bool(KEY_POWER_SOS),
                 shiftSms = bool(KEY_SHIFT_SMS),
                 adminPassword = text(KEY_ADMIN)?.also {

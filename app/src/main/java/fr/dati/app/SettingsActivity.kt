@@ -94,6 +94,8 @@ class SettingsActivity : AppCompatActivity() {
         )
         binding.callSwitch.isChecked = settings.callFirstContact
         binding.callNumberInput.setText(settings.callNumber)
+        binding.callNumber2Input.setText(settings.callNumber2)
+        binding.callNumber3Input.setText(settings.callNumber3)
         binding.shiftSmsSwitch.isChecked = settings.shiftSms
         binding.powerSosSwitch.isChecked = settings.powerButtonSos
     }
@@ -107,13 +109,23 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.contactsLayout.error = null
 
-        val callRaw = binding.callNumberInput.text.toString().trim()
-        val callNumber = if (callRaw.isEmpty()) "" else PhoneNumbers.normalize(callRaw)
-        if (callNumber == null) {
-            binding.callNumberLayout.error = getString(R.string.error_invalid_number, callRaw)
-            return
+        // Chaîne d'appels : chaque champ vide ou numéro valide.
+        val chainFields = listOf(
+            binding.callNumberLayout to binding.callNumberInput,
+            binding.callNumber2Layout to binding.callNumber2Input,
+            binding.callNumber3Layout to binding.callNumber3Input,
+        )
+        val chain = mutableListOf<String>()
+        for ((layout, input) in chainFields) {
+            val callRaw = input.text.toString().trim()
+            val number = if (callRaw.isEmpty()) "" else PhoneNumbers.normalize(callRaw)
+            if (number == null) {
+                layout.error = getString(R.string.error_invalid_number, callRaw)
+                return
+            }
+            layout.error = null
+            chain += number
         }
-        binding.callNumberLayout.error = null
 
         settings.userName = binding.nameInput.text.toString()
         settings.contacts = raw.mapNotNull(PhoneNumbers::normalize)
@@ -130,7 +142,9 @@ class SettingsActivity : AppCompatActivity() {
             else -> FallSensitivity.NORMAL
         }
         settings.callFirstContact = binding.callSwitch.isChecked
-        settings.callNumber = callNumber
+        settings.callNumber = chain[0]
+        settings.callNumber2 = chain[1]
+        settings.callNumber3 = chain[2]
         settings.shiftSms = binding.shiftSmsSwitch.isChecked
         settings.powerButtonSos = binding.powerSosSwitch.isChecked
 

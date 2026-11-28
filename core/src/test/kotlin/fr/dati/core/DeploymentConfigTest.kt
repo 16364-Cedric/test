@@ -84,6 +84,8 @@ class DeploymentConfigTest {
         assertEquals(listOf("+33612345678"), config.contacts)
         assertEquals(true, config.callFirstContact)
         assertEquals("0450000000", config.callNumber)
+        val chain = DeploymentConfig.fromQuery("callnumber=0611111111&callnumber2=0622222222&callnumber3=0633333333")
+        assertEquals(listOf("0611111111", "0622222222", "0633333333"), listOf(chain.callNumber, chain.callNumber2, chain.callNumber3))
         assertEquals(true, DeploymentConfig.fromQuery("shiftsms=oui").shiftSms)
         assertFailsWith<IllegalArgumentException> { DeploymentConfig.fromQuery("callnumber=abc") }
     }

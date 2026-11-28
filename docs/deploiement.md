@@ -99,7 +99,9 @@ configuration) :
 | `sensitivity` | `LOW` / `NORMAL` / `HIGH` | `NORMAL` |
 | `call` | booléen – appel automatique lors d'une alarme | `false` |
 | `shiftsms` | booléen – SMS de début et de fin de poste | `true` |
-| `callnumber` | texte – numéro appelé, s'il diffère des contacts SMS (vide : premier contact) | `+33450000000` |
+| `callnumber` | texte – chaîne d'appels, 1er numéro (vide partout : premier contact SMS) | `+33450000000` |
+| `callnumber2` | texte – chaîne d'appels, 2e numéro | `+33611111111` |
+| `callnumber3` | texte – chaîne d'appels, 3e numéro | `+33622222222` |
 | `powersos` | booléen | `true` |
 | `admin` | texte (4 caractères min.) – mot de passe administrateur, stocké sur le téléphone sous forme d'empreinte | – |
 

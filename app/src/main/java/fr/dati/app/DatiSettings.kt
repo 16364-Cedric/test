@@ -66,22 +66,33 @@ class DatiSettings(context: Context) {
         get() = prefs.getBoolean(KEY_CALL, false)
         set(value) = prefs.edit { putBoolean(KEY_CALL, value) }
 
-    /** Numéro appelé lors d'une alarme, s'il diffère des contacts SMS ; vide sinon. */
+    /** Chaîne d'appels : 1er, 2e et 3e numéro appelés lors d'une alarme ; vide si non renseigné. */
     var callNumber: String
         get() = prefs.getString(KEY_CALL_NUMBER, "").orEmpty()
         set(value) = prefs.edit { putString(KEY_CALL_NUMBER, value.trim()) }
 
-    /** Numéros appelés à tour de rôle pendant une alarme : le numéro d'appel, puis les contacts. */
+    var callNumber2: String
+        get() = prefs.getString(KEY_CALL_NUMBER_2, "").orEmpty()
+        set(value) = prefs.edit { putString(KEY_CALL_NUMBER_2, value.trim()) }
+
+    var callNumber3: String
+        get() = prefs.getString(KEY_CALL_NUMBER_3, "").orEmpty()
+        set(value) = prefs.edit { putString(KEY_CALL_NUMBER_3, value.trim()) }
+
+    /**
+     * Numéros appelés à tour de rôle pendant une alarme, dans l'ordre des trois champs ;
+     * si aucun n'est renseigné, le premier contact SMS.
+     */
     fun callTargets(): List<String> {
         if (!callFirstContact) return emptyList()
-        val all = listOf(callNumber) + contacts
-        return all.filter { it.isNotBlank() }
+        val chain = listOf(callNumber, callNumber2, callNumber3).filter { it.isNotBlank() }
             .fold(mutableListOf<String>()) { acc, n -> acc.apply { if (none { AlertAck.sameNumber(it, n) }) add(n) } }
+        return chain.ifEmpty { contacts.take(1) }
     }
 
-    /** Vrai si [number] est un des contacts ou le numéro d'appel (réponse « OK » acceptée). */
+    /** Vrai si [number] est un des contacts ou de la chaîne d'appels (réponse « OK » acceptée). */
     fun isKnownNumber(number: String): Boolean =
-        (contacts + callNumber).any { it.isNotBlank() && AlertAck.sameNumber(it, number) }
+        (contacts + listOf(callNumber, callNumber2, callNumber3)).any { it.isNotBlank() && AlertAck.sameNumber(it, number) }
 
     /** SMS aux contacts au début et à la fin de chaque poste. */
     var shiftSms: Boolean
@@ -93,9 +104,8 @@ class DatiSettings(context: Context) {
         get() = prefs.getLong(KEY_SHIFT_END, 0L)
         set(value) = prefs.edit { putLong(KEY_SHIFT_END, value) }
 
-    /** Numéro à appeler lors d'une alarme : le numéro d'appel, sinon le premier contact ; `null` si l'appel est désactivé. */
-    fun callTarget(): String? =
-        if (!callFirstContact) null else callNumber.ifBlank { contacts.firstOrNull().orEmpty() }.ifBlank { null }
+    /** Premier numéro appelé lors d'une alarme ; `null` si l'appel est désactivé. */
+    fun callTarget(): String? = callTargets().firstOrNull()
 
     var fallSensitivity: FallSensitivity
         get() = FallSensitivity.entries.find { it.name == prefs.getString(KEY_SENSITIVITY, null) } ?: FallSensitivity.NORMAL
@@ -150,6 +160,8 @@ class DatiSettings(context: Context) {
         config.fallSensitivity?.let { fallSensitivity = it }
         config.callFirstContact?.let { callFirstContact = it }
         config.callNumber?.let { callNumber = it }
+        config.callNumber2?.let { callNumber2 = it }
+        config.callNumber3?.let { callNumber3 = it }
         config.shiftSms?.let { shiftSms = it }
         config.powerButtonSos?.let { powerButtonSos = it }
         config.adminPassword?.let { adminPasswordHash = AdminPassword.hash(it) }
@@ -174,6 +186,8 @@ class DatiSettings(context: Context) {
         private const val KEY_FALL = "fall_detection"
         private const val KEY_CALL = "call_first_contact"
         private const val KEY_CALL_NUMBER = "call_number"
+        private const val KEY_CALL_NUMBER_2 = "call_number_2"
+        private const val KEY_CALL_NUMBER_3 = "call_number_3"
         private const val KEY_SHIFT_SMS = "shift_sms"
         private const val KEY_SHIFT_END = "shift_end_at"
         private const val KEY_ACTIVE = "monitoring_active"

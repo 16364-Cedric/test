@@ -367,7 +367,7 @@ class DatiService : Service(), SensorEventListener {
                 DatiStatus.publishAck(null)
                 val targets = settings.callTargets()
                 callCascade = if (new.reason == AlarmReason.TEST) CallCascade(targets.take(1), maxCalls = 1)
-                else CallCascade(targets, CALL_RETRY_MS, MAX_CALLS)
+                else CallCascade(targets, CALL_RETRY_MS, maxCalls = targets.size * CALL_ROUNDS)
                 stepCallCascade(now())
             }
         }
@@ -582,7 +582,7 @@ class DatiService : Service(), SensorEventListener {
         private const val NETWORK_GRACE_MS = 60_000L
         private const val NETWORK_SMS_AFTER_MS = 15 * 60_000L
         private const val CALL_RETRY_MS = 150_000L
-        private const val MAX_CALLS = 6
+        private const val CALL_ROUNDS = 2
         private const val SHIFT_OVERDUE_MS = 15 * 60_000L
 
         /** Horloge monotone utilisée par la machine à états (insensible aux changements d'heure). */

@@ -184,11 +184,39 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="@string/settings_call_number"
-            app:helperText="@string/settings_call_number_help">
+            android:hint="@string/settings_call_number_1">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/callNumberInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="phone" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/callNumber2Layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/settings_call_number_2">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/callNumber2Input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="phone" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/callNumber3Layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="@string/settings_call_number_3"
+            app:helperText="@string/settings_call_number_help">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/callNumber3Input"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:inputType="phone" />
